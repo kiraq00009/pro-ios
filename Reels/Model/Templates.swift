@@ -308,8 +308,9 @@ enum Templates {
         }
         if !cues.isEmpty {
             var lanes: [Track] = [], ends: [Double] = []
-            for q in cues.sorted(by: { $0.t < $1.t }) {
-                let len = max(0.15, min(SoundLib.find(q.id)?.len ?? 1, p.duration - q.t))
+            let total = p.duration
+            for q in cues.sorted(by: { $0.t < $1.t }) where total - q.t > 0.12 {
+                let len = min(SoundLib.find(q.id)?.len ?? 1, total - q.t)
                 var a = Clip(kind: .audio); a.file = "lib:" + q.id; a.label = SoundLib.find(q.id)?.name ?? "مؤثّر"
                 a.start = q.t; a.duration = len; a.srcLength = len; a.volume = q.vol
                 if let li = ends.firstIndex(where: { $0 <= q.t + 0.001 }) { lanes[li].clips.append(a); ends[li] = q.t + len }

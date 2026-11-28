@@ -805,7 +805,7 @@ enum K {
         }
         let q = s.p("q", "كم بطّة عدّيت؟ 🦆")
         let qp = CALayer(); qp.frame = root.bounds
-        let tl = text(s, qp, q, size: fit(s, q, max: 96, w: s.W * 0.8), color: P.light ? P.tx : 0xFFFFFF, center: CGPoint(x: s.W / 2, y: s.H * 0.1), stroke: P.light ? 0xFFFFFF : nil)
+        let tl = text(s, qp, q, size: fit(s, q, max: 96, w: s.W * 0.8), color: P.light ? P.tx : 0xFFFFFF, center: CGPoint(x: s.W / 2, y: s.H * 0.13), stroke: P.light ? 0xFFFFFF : nil)
         let back = CALayer(); back.frame = tl.frame.insetBy(dx: -30 * s.u, dy: -14 * s.u); back.backgroundColor = UIColor(white: 1, alpha: P.light ? 0.75 : 0.12).cgColor; back.cornerRadius = back.bounds.height / 2
         qp.insertSublayer(back, at: 0)
         s.key(qp, "transform.translation.y", [(0, Double(-260 * s.u)), (0.5, 0.0)])
