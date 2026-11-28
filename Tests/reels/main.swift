@@ -130,7 +130,7 @@ let nm = Templates.project(Templates.byId("new-movie")!, values: ["title": "ال
 check(nm.name == "الحارس", "اسم المشروع من العنوان")
 check(nm.main.clips.count == 3 && nm.main.clips[1].images == ["p.jpg"], "صور القالب توصل للمشاهد")
 check(nm.tracks.contains { $0.kind == .audio }, "القالب بيه موسيقى")
-check(near(nm.tracks.first { $0.kind == .audio }!.clips[0].duration, nm.main.end), "الموسيقى بطول الفيديو")
+check(near(nm.tracks.flatMap(\.clips).first { $0.file.hasPrefix("lib:m_") }!.duration, nm.main.end), "الموسيقى بطول الفيديو")
 check(nm.main.clips.last!.transition == .cut, "آخر مشهد بلا انتقال")
 
 // ——— قوالب v2: الأصوات والتوقيت ———
