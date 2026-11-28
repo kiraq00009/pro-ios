@@ -461,3 +461,17 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "جيبي يسمعك لمّا تگول مصروفك (مثل: صرفت عشرة آلاف غدا) حتى يسجّله لك."
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "جيبي يحوّل كلامك لنصّ حتى يفهم المبلغ والصنف. صوتك ما ينحفظ."
         INFOPLIST_KEY_NSCameraUsageDescription: "جيبي يصوّر الوصل حتى يقرا المجموع واسم المحلّ."
+  Reels:
+    type: application
+    platform: iOS
+    sources: [Reels, Kit]
+    settings:
+      groups: [common]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.pro.reels
+        PRODUCT_NAME: Reels
+        INFOPLIST_KEY_CFBundleDisplayName: "ريلز دورلي"
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "حتى نحفظ الريل اللي سوّيته بألبوم صورك."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "حتى تختار فيديوهات وصور لمونتاجك."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "حتى نكتب ترجمة كلام الفيديو على الموبايل إذا السيرفر ما يوصل."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "حتى تسجّل صوتك على الريل."

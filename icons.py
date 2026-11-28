@@ -431,6 +431,24 @@ def sharara():
     d.ellipse([452, 452, 572, 572], fill=(255, 255, 255, 255))
     return im
 
+def reels():
+    im = glow(grad((40, 10, 18), (10, 4, 7)), (512, 470), 430, (226, 68, 92), 150)
+    d = ImageDraw.Draw(im)
+    # شريط فيلم مائل خلف الشعار
+    for i in range(7):
+        x = 130 + i * 118
+        d.rounded_rectangle([x, 790, x + 86, 846], 12, fill=(110, 34, 50, 255))
+    k = 13.5; ox, oy = 512 - 24 * k, 470 - 24 * k
+    P = lambda pts: [(ox + a * k, oy + b * k) for a, b in pts]
+    d.polygon(P([(21, 5), (31, 5), (31, 14), (16, 14)]), fill=(184, 48, 75, 255))
+    d.polygon(P([(31, 33), (40, 33), (40, 43), (5, 43), (11, 33)]), fill=(201, 54, 82, 255))
+    d.polygon(P([(30, 5), (40, 5), (40, 43), (30, 43)]), fill=(240, 90, 112, 255))
+    d.polygon(P([(19, 16.5), (25.5, 23), (19, 29.5), (12.5, 23)]), fill=(255, 248, 240, 255))
+    # زرّ تشغيل صغير
+    d.ellipse([700, 140, 880, 320], fill=(255, 248, 240, 255))
+    d.polygon([(770, 185), (770, 275), (845, 230)], fill=(226, 68, 92, 255))
+    return im
+
 if __name__ == '__main__':
     for name in sys.argv[1:]:
         save(globals()[name.lower()](), name)
