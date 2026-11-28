@@ -33,68 +33,70 @@ struct FillView: View {
     }
 
     var body: some View {
+        let a = AnyView(stack.onAppear { start() }.onDisappear { pm.player.pause() })
+        let b = AnyView(a.onChange(of: values) { _ in refresh() }.onChange(of: ratio) { _ in refresh() })
+        let c = AnyView(b.sheet(item: $libFor) { f in posterLib(f) }.sheet(isPresented: $cutFromDW) { cutLib })
+        let d = AnyView(c.photosPicker(isPresented: photoShown, selection: $picks, maxSelectionCount: photoFor.map { limit($0) } ?? 1, matching: .images))
+        let e = AnyView(d.photosPicker(isPresented: $videoPicker, selection: $moviePick, maxSelectionCount: 1, matching: .videos))
+        return e.onChange(of: picks) { items in gotPhotos(items) }.onChange(of: moviePick) { items in gotMovie(items) }
+    }
+
+    var stack: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 preview
                 Picker("", selection: $tab) { Text("المحتوى").tag(0); Text("الألوان والخطّ").tag(1) }
                     .pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 10)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if tab == 0 {
-                            ForEach(template.fields) { f in field(f) }
-                        } else {
-                            style
-                        }
-                    }.padding(.horizontal, 18).padding(.bottom, 110)
-                }
+                ScrollView { formBody.padding(.horizontal, 18).padding(.bottom, 110) }
             }
             .background(RT.bg)
             .safeAreaInset(edge: .bottom) { makeBar }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إلغاء") { cleanup(); dismiss() } } }
             .navigationTitle(template.name).navigationBarTitleDisplayMode(.inline)
-            .overlay { if let busy { ProgressView(busy).padding(20).background(RT.s2, in: RoundedRectangle(cornerRadius: 14)) } }
+            .overlay { busyView }
         }
-        .onAppear {
-            for f in template.fields where values[f.id] == nil { values[f.id] = f.value }
-            values["pal"] = template.pal; values["font"] = template.font
-            pm.loop = true
-            if !Shot.on { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if !pm.playing { pm.toggle() } } }
+    }
+    @ViewBuilder var formBody: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if tab == 0 { ForEach(template.fields) { f in field(f) } } else { style }
         }
-        .onDisappear { pm.player.pause() }
-        .onChange(of: values) { _ in refresh() }
-        .onChange(of: ratio) { _ in refresh() }
-        .sheet(item: $libFor) { f in
-            LibraryView(mode: .poster) { item in Task { await addPoster(item, to: f) } }
-                .environment(\.layoutDirection, .rightToLeft)
-        }
-        .sheet(isPresented: $cutFromDW) {
-            LibraryView(mode: .cutInto(draft, { file, len in video = (file, len); refresh() }))
-                .environment(\.layoutDirection, .rightToLeft)
-        }
-        .photosPicker(isPresented: Binding(get: { photoFor != nil }, set: { if !$0 && picks.isEmpty { photoFor = nil } }),
-                      selection: $picks, maxSelectionCount: photoFor.map { limit($0) } ?? 1, matching: .images)
-        .photosPicker(isPresented: $videoPicker, selection: $moviePick, maxSelectionCount: 1, matching: .videos)
-        .onChange(of: picks) { items in
-            guard let f = photoFor, !items.isEmpty else { return }
-            Task {
-                busy = "أضيف الصور…"; defer { busy = nil }
-                var names: [String] = []
-                for it in items {
-                    if let d = try? await it.loadTransferable(type: Data.self), let ui = UIImage(data: d), let n = Files.save(ui, into: draft) { names.append(n) }
-                }
-                set(f, names, append: limit(f) > 1)
-                picks = []; photoFor = nil
+    }
+    @ViewBuilder var busyView: some View {
+        if let busy { ProgressView(busy).padding(20).background(RT.s2, in: RoundedRectangle(cornerRadius: 14)) }
+    }
+    var photoShown: Binding<Bool> { Binding(get: { photoFor != nil }, set: { if !$0 && picks.isEmpty { photoFor = nil } }) }
+    func posterLib(_ f: TemplateField) -> some View {
+        LibraryView(mode: .poster) { item in Task { await addPoster(item, to: f) } }.environment(\.layoutDirection, .rightToLeft)
+    }
+    var cutLib: some View {
+        LibraryView(mode: .cutInto(draft, { file, len in video = (file, len); refresh() })) { _ in }.environment(\.layoutDirection, .rightToLeft)
+    }
+    func start() {
+        for f in template.fields where values[f.id] == nil { values[f.id] = f.value }
+        values["pal"] = template.pal; values["font"] = template.font
+        pm.loop = true
+        if !Shot.on { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if !pm.playing { pm.toggle() } } }
+    }
+    func gotPhotos(_ items: [PhotosPickerItem]) {
+        guard let f = photoFor, !items.isEmpty else { return }
+        Task {
+            busy = "أضيف الصور…"; defer { busy = nil }
+            var names: [String] = []
+            for it in items {
+                if let d = try? await it.loadTransferable(type: Data.self), let ui = UIImage(data: d), let n = Files.save(ui, into: draft) { names.append(n) }
             }
+            set(f, names, append: limit(f) > 1)
+            picks = []; photoFor = nil
         }
-        .onChange(of: moviePick) { items in
-            guard let it = items.first else { return }
-            Task {
-                busy = "أجهّز الفيديو…"; defer { busy = nil; moviePick = [] }
-                guard let mv = try? await it.loadTransferable(type: PickedMovie.self), let name = try? Files.adopt(mv.url, into: draft) else { Haptic.bad(); return }
-                try? FileManager.default.removeItem(at: mv.url)
-                let d = await Engine.duration(Files.url(draft, name))
-                video = (name, max(0.5, d)); refresh(); Haptic.ok()
-            }
+    }
+    func gotMovie(_ items: [PhotosPickerItem]) {
+        guard let it = items.first else { return }
+        Task {
+            busy = "أجهّز الفيديو…"; defer { busy = nil; moviePick = [] }
+            guard let mv = try? await it.loadTransferable(type: PickedMovie.self), let name = try? Files.adopt(mv.url, into: draft) else { Haptic.bad(); return }
+            try? FileManager.default.removeItem(at: mv.url)
+            let d = await Engine.duration(Files.url(draft, name))
+            video = (name, max(0.5, d)); refresh(); Haptic.ok()
         }
     }
 
