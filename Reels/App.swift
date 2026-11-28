@@ -50,7 +50,7 @@ final class Store: ObservableObject {
     private let index = Files.root.appendingPathComponent("projects.json")
 
     init() {
-        if Shot.on { projects = Demo.projects(); if Shot.isAny("editor", "text", "captions", "export", "tools") { open = projects.first?.id }; return }
+        if Shot.on { projects = Demo.projects(); return }
         if let d = try? Data(contentsOf: index), let v = try? JSONDecoder().decode([Project].self, from: d) { projects = v }
     }
 

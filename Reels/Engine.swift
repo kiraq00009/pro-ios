@@ -141,10 +141,12 @@ enum Engine {
     }
 
     /// موسيقى مولّدة (تنحفظ بالكاش)
+    static func moodURL(_ mood: Mood) -> URL { Files.cache.appendingPathComponent("mood-\(mood.rawValue)-v1.caf") }
+    static func moodReady(_ mood: Mood) -> Bool { FileManager.default.fileExists(atPath: moodURL(mood).path) }
     static func moodFile(_ mood: Mood) async throws -> URL {
-        let u = Files.cache.appendingPathComponent("mood-\(mood.rawValue)-v1.caf")
+        let u = moodURL(mood)
         if FileManager.default.fileExists(atPath: u.path) { return u }
-        let secs = 64.0
+        let secs = 32.0
         let pcm = await Task.detached(priority: .userInitiated) { Synth.render(mood, seconds: secs) }.value
         let fmt = AVAudioFormat(standardFormatWithSampleRate: Synth.rate, channels: 2)!
         let frames = AVAudioFrameCount(pcm.count / 2)
@@ -224,7 +226,7 @@ enum Engine {
     }
 
     // ═══ التركيب ═══
-    static func build(_ p: Project, scale: CGFloat = 1) async throws -> Built {
+    static func build(_ p: Project, scale: CGFloat = 1, waitMusic: Bool = true) async throws -> Built {
         let full = size(p)
         let R = CGSize(width: (full.width * scale / 2).rounded() * 2, height: (full.height * scale / 2).rounded() * 2)
         let D = p.duration
@@ -279,6 +281,7 @@ enum Engine {
             guard let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { continue }
             let ap = AVMutableAudioMixInputParameters(track: at)
             for c in t.clips {
+                if !waitMusic, c.file.hasPrefix("mood:"), !moodReady(Mood(rawValue: String(c.file.dropFirst(5))) ?? .energetic) { continue }
                 guard let au = try? await audioURL(p, c) else { continue }
                 guard let src = try? await asset(au).loadTracks(withMediaType: .audio).first else { continue }
                 let len = (try? await src.load(.timeRange).duration.seconds) ?? 0

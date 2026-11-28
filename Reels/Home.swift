@@ -6,7 +6,7 @@ struct HomeView: View {
     @EnvironmentObject var store: Store
     @State private var tab = Shot.name == "projects" ? 1 : 0
     @State private var cat: Template.Cat? = nil
-    @State private var filling: Template? = Shot.name == "fill" ? Templates.byId("new-movie") : nil
+    @State private var filling: Template?
     @State private var blank = false
     @State private var renaming: Project?
     @State private var newName = ""
@@ -27,6 +27,13 @@ struct HomeView: View {
         }
         .sheet(item: $filling) { t in
             FillView(template: t).environmentObject(store).environment(\.layoutDirection, .rightToLeft)
+        }
+        .onAppear {
+            guard Shot.on else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                if Shot.name == "fill" { filling = Templates.byId("new-movie") }
+                if Shot.isAny("editor", "text", "captions", "export", "tools") { store.open = store.projects.first?.id }
+            }
         }
         .sheet(isPresented: $blank) { BlankSheet().environmentObject(store).presentationDetents([.medium]) }
         .alert("اسم المشروع", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {

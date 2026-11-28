@@ -122,6 +122,7 @@ struct TimelineView: View {
                 Text(c.label).font(rnd(12, .bold)).lineLimit(1)
                 Spacer(minLength: 0)
             }.padding(.horizontal, 8).foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LinearGradient(colors: [RT.pom, RT.pomDeep], startPoint: .leading, endPoint: .trailing))
         case .audio:
             HStack(spacing: 4) {

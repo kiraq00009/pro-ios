@@ -219,6 +219,7 @@ enum Edit {
     @discardableResult
     static func add(_ p: inout Project, _ c: Clip, to kind: TrackKind, at time: Double) -> UUID {
         var c = c
+        if locate(p, c.id) != nil { c.id = UUID() }   // نفس المقطع مرّتين ⇒ معرّف جديد
         if kind == .main {
             let mi = p.mainIndex
             let idx = p.tracks[mi].clips.firstIndex { $0.contains(time) }.map { $0 + 1 } ?? p.tracks[mi].clips.count

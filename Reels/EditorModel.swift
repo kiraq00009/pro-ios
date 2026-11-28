@@ -106,7 +106,7 @@ final class EditorModel: ObservableObject {
             self.building = true
             defer { self.building = false }
             do {
-                let b = try await Engine.build(snap, scale: 0.5)
+                let b = try await Engine.build(snap, scale: 0.5, waitMusic: false)
                 guard !Task.isCancelled else { return }
                 let item = AVPlayerItem(asset: b.comp)
                 item.videoComposition = b.video
@@ -119,6 +119,14 @@ final class EditorModel: ObservableObject {
                 await self.player.seek(to: Engine.cm(self.time), toleranceBefore: .zero, toleranceAfter: .zero)
                 if wasPlaying { self.player.play() }
                 self.loadThumbs(snap)
+                // الموسيقى المولّدة تتجهّز بالخلفيّة وبعدين نعيد التركيب
+                let moods = Set(snap.tracks.flatMap(\.clips).filter { $0.file.hasPrefix("mood:") }.compactMap { Mood(rawValue: String($0.file.dropFirst(5))) }).filter { !Engine.moodReady($0) }
+                if !moods.isEmpty {
+                    Task { [weak self] in
+                        for md in moods { _ = try? await Engine.moodFile(md) }
+                        self?.rebuild(force: true)
+                    }
+                }
             } catch {
                 self.error = error.localizedDescription
             }
