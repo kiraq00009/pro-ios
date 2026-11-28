@@ -41,6 +41,7 @@ struct EditorView: View {
             if Shot.isAny("text") { m.selected = m.project.tracks.first { $0.kind == .captions }?.clips.first?.id; sheet = .text }
             if Shot.isAny("captions") { sheet = .captions }
             if Shot.isAny("export") { sheet = .export }
+            if Shot.isAny("sounds") { sheet = .music }
             if Shot.isAny("tools") { m.selected = m.project.main.clips.dropFirst().first?.id; m.time = 2.5 }
             if Shot.isAny("editor") { m.time = 3.2 }
         }
@@ -126,7 +127,7 @@ struct EditorView: View {
             Tool(id: "text", icon: "textformat", name: "نصّ") { addText() },
             Tool(id: "cap", icon: "captions.bubble", name: "ترجمة تلقائيّة") { sheet = .captions },
             Tool(id: "trn", icon: "globe", name: "ترجم النصوص") { sheet = .translate },
-            Tool(id: "music", icon: "music.note", name: "موسيقى") { sheet = .music },
+            Tool(id: "music", icon: "music.note", name: "أصوات") { sheet = .music },
             Tool(id: "stk", icon: "face.smiling", name: "ملصق") { sheet = .sticker },
             Tool(id: "bg", icon: "paintpalette", name: "الخلفيّة") { sheet = .background },
         ]

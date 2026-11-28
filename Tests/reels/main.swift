@@ -133,6 +133,42 @@ check(nm.tracks.contains { $0.kind == .audio }, "القالب بيه موسيق�
 check(near(nm.tracks.first { $0.kind == .audio }!.clips[0].duration, nm.main.end), "الموسيقى بطول الفيديو")
 check(nm.main.clips.last!.transition == .cut, "آخر مشهد بلا انتقال")
 
+// ——— قوالب v2: الأصوات والتوقيت ———
+check(SoundLib.sfx.count >= 100 && SoundLib.music.count >= 8, "مكتبة الأصوات مليانة")
+check(Set((SoundLib.sfx + SoundLib.music).map(\.id)).count == SoundLib.sfx.count + SoundLib.music.count, "معرّفات الأصوات فريدة")
+for s in SoundLib.sfx { check(SoundLib.sfxCats.contains(s.cat), "صنف معروف للصوت \(s.id)") }
+check(Templates.all.count >= 30, "قوالب كثيرة \(Templates.all.count)")
+check(Templates.trends.count >= 10, "قوالب ترند")
+check(Templates.byId("duck-count") != nil && Templates.byId("duck-walk") != nil, "قوالب البطّة موجودة")
+for tp in Templates.all {
+    check(tp.music.isEmpty || SoundLib.find(tp.music) != nil, "موسيقى معروفة بقالب \(tp.id)")
+    check(Palette.all.contains { $0.id == tp.pal }, "ألوان معروفة بقالب \(tp.id)")
+    check(Fonts.all.contains { $0.id == tp.font }, "خطّ معروف بقالب \(tp.id)")
+    let pr = Templates.project(tp, values: [:], images: [:])
+    check(near(pr.duration, tp.duration, 0.01), "طول مشروع \(tp.id)")
+    for t in pr.tracks where t.kind == .audio {
+        let cs = t.clips.sorted { $0.start < $1.start }
+        for i in 1..<max(1, cs.count) { check(cs[i].start >= cs[i - 1].end - 0.001, "مؤثّرات \(tp.id) ما تتداخل بنفس المسار") }
+        for c in cs where c.file.hasPrefix("lib:") { check(SoundLib.find(String(c.file.dropFirst(4))) != nil, "صوت موجود \(c.file)") }
+    }
+    for c in pr.tracks.flatMap(\.clips) where c.kind == .scene {
+        for q in Templates.cues(c.scene, dur: c.duration, params: c.params) { check(SoundLib.find(q.id) != nil, "مؤثّر معروف \(q.id) بمشهد \(c.scene)") }
+    }
+    if tp.video {
+        check(pr.tracks.first?.kind == .main && pr.tracks.contains { $0.kind == .overlay }, "قالب فيديو \(tp.id) له طبقة فوق الأساس")
+        check(pr.tracks.first { $0.kind == .overlay }!.clips.allSatisfy { $0.params["clear"] == "1" }, "مشاهد \(tp.id) شفّافة")
+    }
+}
+let dk = Templates.project(Templates.byId("duck-count")!, values: ["count": "7"], images: [:])
+let quacks = dk.tracks.filter { $0.kind == .audio }.flatMap(\.clips).filter { $0.file.hasPrefix("lib:sfx_quack") && $0.file != "lib:sfx_quacks" }
+check(quacks.count == 7, "كلّ بطّة إلها كواك \(quacks.count)")
+check(Templates.duckCount(["count": "99"]) == 24 && Templates.duckCount([:]) == 9, "حدود عدد البطّات")
+let dt = Templates.duckTimes(9, dur: 7.6)
+check(dt.count == 9 && dt.last! < 7.6 - 0.3 && zip(dt, dt.dropFirst()).allSatisfy { $0 < $1 }, "توقيت البطّات متصاعد وداخل المشهد")
+let pv = Templates.project(Templates.byId("pov")!, values: [:], images: [:], video: ("v.mp4", 9.5))
+check(near(pv.duration, 9.5, 0.01) && pv.main.clips.first?.kind == .video, "قالب الفيديو يمتدّ على طول فيديوك")
+check(FontKind.lalezar.bundled == "Lalezar" && FontKind.system.bundled == nil, "خطوط مضمّنة بالنصوص")
+
 // ——— الموسيقى ———
 for m in [Mood.energetic, .cinematic, .calm, .suspense] {
     let pcm = Synth.render(m, seconds: 2)

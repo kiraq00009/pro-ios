@@ -193,6 +193,7 @@ enum Motion {
     static func scene(_ c: Clip, assets: Assets, R: CGSize) -> CALayer {
         let s = SC(R: R, start: c.start, dur: c.duration, c: c, assets: assets)
         let root = CALayer(); root.frame = CGRect(origin: .zero, size: R); root.masksToBounds = true
+        if K.scene(s, root) { return root }
         switch c.scene {
         case "logo": logo(s, root)
         case "title": title(s, root)

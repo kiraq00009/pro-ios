@@ -53,7 +53,8 @@ final class Assets {
     func image(_ file: String) -> CGImage? {
         if file.isEmpty { return nil }
         if let c = cache[file] { return c }
-        guard let ui = UIImage(contentsOfFile: Files.url(pid, file).path) else { return nil }
+        let path = file.hasPrefix("lib:") ? (Bundle.main.path(forResource: String(file.dropFirst(4)), ofType: "jpg") ?? "") : Files.url(pid, file).path
+        guard let ui = UIImage(contentsOfFile: path) else { return nil }
         let img = Self.normalized(ui, maxSide: 1600)
         cache[file] = img
         return img
@@ -167,6 +168,10 @@ enum Engine {
 
     static func audioURL(_ p: Project, _ c: Clip) async throws -> URL {
         if c.file.hasPrefix("mood:") { return try await moodFile(Mood(rawValue: String(c.file.dropFirst(5))) ?? .energetic) }
+        if c.file.hasPrefix("lib:") {
+            guard let u = Bundle.main.url(forResource: String(c.file.dropFirst(4)), withExtension: "m4a") else { throw Fail(msg: "الصوت مو موجود") }
+            return u
+        }
         return Files.url(p.id, c.file)
     }
 
@@ -276,26 +281,34 @@ enum Engine {
             vtracks.append(VTrack(comp: ct, clips: list, fit: t.kind == .overlay))
         }
 
-        // الصوت: موسيقى/تسجيلات
+        // الصوت: موسيقى/مؤثّرات/تسجيلات — المقاطع المتداخلة تتوزّع على مسارات (حارات) منفصلة
         for t in p.tracks where t.kind == .audio && !t.muted {
-            guard let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { continue }
-            let ap = AVMutableAudioMixInputParameters(track: at)
-            for c in t.clips {
+            var lanes: [(AVMutableCompositionTrack, AVMutableAudioMixInputParameters, Double)] = []
+            for c in t.clips.sorted(by: { $0.start < $1.start }) {
                 if !waitMusic, c.file.hasPrefix("mood:"), !moodReady(Mood(rawValue: String(c.file.dropFirst(5))) ?? .energetic) { continue }
                 guard let au = try? await audioURL(p, c) else { continue }
                 guard let src = try? await asset(au).loadTracks(withMediaType: .audio).first else { continue }
                 let len = (try? await src.load(.timeRange).duration.seconds) ?? 0
-                guard len > 0.1 else { continue }
-                // نكرّر الملفّ إذا أقصر من المقطع (الموسيقى المولّدة)
+                guard len > 0.05 else { continue }
+                var li = lanes.firstIndex { $0.2 <= c.start + 0.001 }
+                if li == nil, let nt = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+                    lanes.append((nt, AVMutableAudioMixInputParameters(track: nt), 0)); li = lanes.count - 1
+                }
+                guard let li else { continue }
+                let (at, ap, _) = lanes[li]
+                // الموسيقى تتكرّر إذا أقصر من المقطع؛ المؤثّرات تنحطّ مرّة وحدة
+                let loops = c.file.hasPrefix("mood:") || c.file.hasPrefix("lib:m_") || !c.file.hasPrefix("lib:")
                 var placed = 0.0, from = c.srcIn.truncatingRemainder(dividingBy: len)
-                while placed < c.duration - 0.01 {
+                repeat {
                     let take = min(len - from, (c.duration - placed) * c.speed)
+                    guard take > 0.01 else { break }
                     try? at.insertTimeRange(range(from, from + take), of: src, at: cm(c.start + placed))
                     placed += take / c.speed; from = 0
-                }
+                } while loops && placed < c.duration - 0.01
                 if c.muted { ap.setVolume(0, at: cm(c.start)) } else { volume(ap, c) }
+                lanes[li].2 = c.start + placed
             }
-            mixParams.append(ap)
+            for l in lanes { mixParams.append(l.1) }
         }
 
         // تعليمات الفيديو لكلّ شريحة زمنيّة

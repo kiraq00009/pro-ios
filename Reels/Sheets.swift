@@ -104,7 +104,21 @@ struct TextSheet: View {
     }
     var font: some View {
         VStack(alignment: .leading, spacing: 14) {
-            row("الخطّ") { HStack { ForEach(FontKind.allCases) { f in Pill(text: f.name, on: c.style.font == f) { set { $0.style.font = f } } } } }
+            row("الخطّ") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
+                    ForEach(FontKind.allCases) { f in
+                        Button { Haptic.tap(); set { $0.style.font = f } } label: {
+                            VStack(spacing: 2) {
+                                Text("دورلي").font(f.bundled.map { Font.custom("DW" + $0, size: 22) } ?? rnd(20, .heavy)).lineLimit(1)
+                                Text(f.name).font(rnd(10, .bold)).opacity(0.7)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 58)
+                            .background(c.style.font == f ? RT.ivory : RT.s2, in: RoundedRectangle(cornerRadius: 14))
+                            .foregroundStyle(c.style.font == f ? RT.pomDeep : Color.white)
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
             row("السماكة") { Slider(value: Binding(get: { c.style.weight }, set: { v in set { $0.style.weight = v } }), in: 0...1) }
             row("الشفافيّة") { Slider(value: Binding(get: { c.place.opacity }, set: { v in set { $0.place.opacity = v } }), in: 0.1...1) }
         }
@@ -171,28 +185,42 @@ struct MusicSheet: View {
     @Environment(\.dismiss) var dismiss
     @State private var importing = false
     @State private var preview: AVAudioPlayer?
-    @State private var previewing: Mood?
+    @State private var playing: String?
+    @State private var tab = Shot.name == "sounds" ? 1 : 0
+    @State private var cat = "ترند"
+    @State private var q = ""
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                SheetHead(title: "موسيقى", sub: "موسيقى دورلي مؤلّفة بالتطبيق — بلا حقوق، تنشرها وين ما تريد")
-                ForEach(Mood.allCases.filter { $0 != .none }) { md in
-                    HStack(spacing: 12) {
-                        Button { Task { await listen(md) } } label: {
-                            Image(systemName: previewing == md ? "stop.fill" : "play.fill").frame(width: 40, height: 40).background(RT.s3, in: Circle())
-                        }.buttonStyle(.plain)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(md.name).font(rnd(16, .bold))
-                            Text("\(Int(md.bpm)) نبضة/دقيقة").font(rnd(11)).foregroundStyle(RT.tx3)
+        VStack(spacing: 0) {
+            SheetHead(title: "الأصوات", sub: "\(SoundLib.music.count) موسيقى و\(SoundLib.sfx.count) مؤثّر — كلّها بلا حقوق").padding(.horizontal, 18).padding(.top, 18)
+            Picker("", selection: $tab) { Text("موسيقى").tag(0); Text("مؤثّرات").tag(1); Text("من جهازك").tag(2) }
+                .pickerStyle(.segmented).padding(.horizontal, 18).padding(.vertical, 10)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    switch tab {
+                    case 0:
+                        ForEach(SoundLib.music) { s in rowView(s, music: true) }
+                    case 1:
+                        HStack {
+                            Image(systemName: "magnifyingglass").foregroundStyle(RT.tx3)
+                            TextField("دوّر: بطّة، ضربة، تصفيق…", text: $q)
+                        }.font(rnd(15)).padding(11).card(RT.s2, 12)
+                        if q.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) { ForEach(SoundLib.sfxCats, id: \.self) { c in Pill(text: c, on: cat == c) { cat = c } } }
+                            }
                         }
-                        Spacer()
-                        Button("ضيف") { add(md) }.font(rnd(14, .bold)).buttonStyle(.borderedProminent)
-                    }.padding(12).card(RT.s2, 14)
-                }
-                Button { importing = true } label: {
-                    Label("ملفّ صوت من جهازك", systemImage: "folder").font(rnd(15, .bold)).frame(maxWidth: .infinity).padding(.vertical, 13).background(RT.s2, in: RoundedRectangle(cornerRadius: 14))
-                }.buttonStyle(.plain)
-            }.padding(18)
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                            ForEach(sfxList) { s in sfxCell(s) }
+                        }
+                    default:
+                        Button { importing = true } label: {
+                            Label("ملفّ صوت من جهازك", systemImage: "folder").font(rnd(15, .bold)).frame(maxWidth: .infinity).padding(.vertical, 13).background(RT.s2, in: RoundedRectangle(cornerRadius: 14))
+                        }.buttonStyle(.plain)
+                        Text("الصوت ينضاف من بداية الفيديو وتگدر تحرّكه وتقصّه بالخطّ الزمني.").font(rnd(12)).foregroundStyle(RT.tx3)
+                    }
+                }.padding(.horizontal, 18).padding(.bottom, 24)
+            }
         }
         .background(RT.s1)
         .onDisappear { preview?.stop() }
@@ -211,21 +239,63 @@ struct MusicSheet: View {
             }
         }
     }
-    func listen(_ md: Mood) async {
-        preview?.stop()
-        if previewing == md { previewing = nil; return }
-        guard let u = try? await Engine.moodFile(md), let pl = try? AVAudioPlayer(contentsOf: u) else { return }
-        preview = pl; previewing = md; pl.play()
+
+    var sfxList: [Sound] {
+        let s = q.trimmingCharacters(in: .whitespaces)
+        if !s.isEmpty { return SoundLib.sfx.filter { $0.name.contains(s) || $0.cat.contains(s) } }
+        return SoundLib.sfx.filter { $0.cat == cat }
     }
-    func add(_ md: Mood) {
-        Haptic.ok()
+
+    func rowView(_ s: Sound, music: Bool) -> some View {
+        HStack(spacing: 12) {
+            Button { listen(s) } label: {
+                Image(systemName: playing == s.id ? "stop.fill" : "play.fill").frame(width: 42, height: 42).background(playing == s.id ? RT.pom : RT.s3, in: Circle())
+            }.buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(s.name).font(rnd(16, .bold))
+                Text(s.bpm > 0 ? "\(Int(s.bpm)) نبضة/دقيقة · تتكرّر بلا قطع" : s.cat).font(rnd(11)).foregroundStyle(RT.tx3)
+            }
+            Spacer()
+            Button("ضيف") { addMusic(s) }.font(rnd(14, .bold)).buttonStyle(.borderedProminent)
+        }.padding(12).card(RT.s2, 14)
+    }
+
+    func sfxCell(_ s: Sound) -> some View {
+        HStack(spacing: 8) {
+            Button { listen(s) } label: {
+                Image(systemName: playing == s.id ? "stop.fill" : "play.fill").font(.system(size: 12, weight: .bold)).frame(width: 32, height: 32).background(playing == s.id ? RT.pom : RT.s3, in: Circle())
+            }.buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(s.name).font(rnd(13, .bold)).lineLimit(1)
+                Text(String(format: "%.1fث", s.len)).font(rnd(10)).foregroundStyle(RT.tx3)
+            }
+            Spacer(minLength: 0)
+            Button { addSfx(s) } label: { Image(systemName: "plus").font(.system(size: 13, weight: .heavy)).frame(width: 30, height: 30).background(RT.pom.opacity(0.25), in: Circle()).foregroundStyle(RT.pom) }.buttonStyle(.plain)
+        }.padding(8).card(RT.s2, 12)
+    }
+
+    func listen(_ s: Sound) {
+        preview?.stop()
+        if playing == s.id { playing = nil; return }
+        guard let u = Bundle.main.url(forResource: s.id, withExtension: "m4a"), let pl = try? AVAudioPlayer(contentsOf: u) else { return }
+        preview = pl; playing = s.id; pl.play()
+    }
+    func addMusic(_ s: Sound) {
+        Haptic.ok(); preview?.stop()
         m.change { q in
-            for i in q.tracks.indices where q.tracks[i].kind == .audio { q.tracks[i].clips.removeAll { $0.file.hasPrefix("mood:") } }
+            for i in q.tracks.indices where q.tracks[i].kind == .audio { q.tracks[i].clips.removeAll { $0.file.hasPrefix("mood:") || $0.file.hasPrefix("lib:m_") } }
             q.tracks.removeAll { $0.kind == .audio && $0.clips.isEmpty }
-            var c = Clip(kind: .audio); c.file = "mood:" + md.rawValue; c.label = "موسيقى " + md.name
-            c.duration = max(1, q.duration); c.srcLength = 600; c.volume = 0.8; c.fadeOut = 1.2
+            var c = Clip(kind: .audio); c.file = s.file; c.label = "موسيقى · " + s.name
+            c.duration = max(1, q.duration); c.srcLength = 600; c.volume = 0.7; c.fadeOut = 1.2
             _ = Edit.add(&q, c, to: .audio, at: 0)
         }
+        dismiss()
+    }
+    func addSfx(_ s: Sound) {
+        Haptic.ok(); preview?.stop()
+        var c = Clip(kind: .audio); c.file = s.file; c.label = s.name
+        c.duration = max(0.15, min(s.len, max(0.15, m.project.duration - m.time))); c.srcLength = s.len; c.volume = 0.9
+        m.add(c, to: .audio, at: m.time)
         dismiss()
     }
 }

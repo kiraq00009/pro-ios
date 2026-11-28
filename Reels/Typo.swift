@@ -7,6 +7,7 @@ enum Typo {
     static func font(_ st: TextStyle, size: CGFloat) -> UIFont {
         let w: UIFont.Weight = st.weight < 0.25 ? .regular : st.weight < 0.5 ? .medium : st.weight < 0.7 ? .semibold : st.weight < 0.9 ? .bold : .heavy
         var f: UIFont
+        if let b = st.font.bundled, let bf = UIFont(name: "DW" + b, size: size) { return bf }
         if st.font == .condensed { f = UIFont.systemFont(ofSize: size, weight: w, width: .condensed) }
         else { f = UIFont.systemFont(ofSize: size, weight: w) }
         let design: UIFontDescriptor.SystemDesign? = st.font == .rounded ? .rounded : st.font == .serif ? .serif : st.font == .mono ? .monospaced : nil

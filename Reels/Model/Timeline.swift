@@ -83,9 +83,17 @@ enum TextLook: String, Codable, CaseIterable, Identifiable {
 
 enum FontKind: String, Codable, CaseIterable, Identifiable {
     case system, rounded, serif, mono, condensed
+    // خطوط عربيّة حقيقيّة مضمّنة بالتطبيق (القيمة = اسم الملفّ بعد DW)
+    case lalezar = "Lalezar", reemKufi = "ReemKufi", arefRuqaa = "ArefRuqaa", cairo = "Cairo", tajawal = "Tajawal", changa = "Changa"
+    case marhey = "Marhey", rakkas = "Rakkas", elMessiri = "ElMessiri", lemonada = "Lemonada", blaka = "Blaka", amiri = "Amiri"
+    case readex = "ReadexPro", kufam = "Kufam", mada = "Mada"
     var id: String { rawValue }
+    var bundled: String? { [.system, .rounded, .serif, .mono, .condensed].contains(self) ? nil : rawValue }
     var name: String {
-        switch self { case .system: return "أساسي"; case .rounded: return "مدوّر"; case .serif: return "كلاسيكي"; case .mono: return "تقني"; case .condensed: return "مضغوط" }
+        switch self {
+        case .system: return "أساسي"; case .rounded: return "مدوّر"; case .serif: return "كلاسيكي"; case .mono: return "تقني"; case .condensed: return "مضغوط"
+        default: return Fonts.name(rawValue)
+        }
     }
 }
 

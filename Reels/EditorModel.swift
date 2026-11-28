@@ -35,7 +35,10 @@ final class EditorModel: ObservableObject {
             Task { @MainActor [weak self] in
                 guard let self, self.playing else { return }
                 self.time = min(self.p.duration, t.seconds)
-                if t.seconds >= self.p.duration - 0.04 { self.playing = false; self.player.pause() }
+                if t.seconds >= self.p.duration - 0.04 {
+                    if self.loop { self.time = 0; self.player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero); self.player.play() }
+                    else { self.playing = false; self.player.pause() }
+                }
             }
         }
         rebuild(force: true)
@@ -43,6 +46,10 @@ final class EditorModel: ObservableObject {
     deinit { if let observer { player.removeTimeObserver(observer) } }
 
     var project: Project { p }
+    /// معاينة القالب: تعيد من البداية لحالها
+    var loop = false
+    /// تبديل المشروع كلّه (معاينة صفحة التعبئة)
+    func load(_ q: Project) { p = q; time = min(time, q.duration); rebuild() }
     var selectedClip: Clip? { selected.flatMap { Edit.clip(p, $0) } }
     var selectedTrack: Track? { selected.flatMap { Edit.locate(p, $0) }.map { p.tracks[$0.track] } }
 

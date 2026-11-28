@@ -118,6 +118,7 @@ enum LocalEar {
 @main
 struct ReelsApp: App {
     @StateObject private var store = Store()
+    init() { K.registerFonts() }
     var body: some Scene {
         WindowGroup {
             HomeView().environmentObject(store)
@@ -130,17 +131,17 @@ struct ReelsApp: App {
 // ═══ بيانات تجريبيّة للتصوير ═══
 enum Demo {
     static func projects() -> [Project] {
-        var a = Templates.project(Templates.byId("new-movie")!, values: ["title": "ظلّ المدينة", "meta": "فيلم · أكشن · 2026", "badge": "جديد على دورلي", "cta": "شاهده هسّه"], images: [:])
+        var a = DemoFill.project(Templates.byId("duck-count")!)
         a.updated = Date().addingTimeInterval(-600)
-        var cap = Clip(kind: .text); cap.text = "أقوى فيلم أكشن هالأسبوع 🔥"; cap.start = 1.6; cap.duration = 3.2
+        var cap = Clip(kind: .text); cap.text = "ركّز زين… البطّات سريعة 🦆"; cap.start = 1.6; cap.duration = 3.2
         cap.style = Captions.presets[0].1; cap.place = Placement(x: 0.5, y: 0.8); cap.label = cap.text
         cap.words = Captions.spread(cap.text, s: 0, e: 3.2)
         a.tracks.insert(Track(kind: .captions, clips: [cap]), at: 0)
-        var b = Templates.project(Templates.byId("top5")!, values: ["title": "أفضل ٥ مسلسلات تركيّة", "names": "المؤسّس\nالحفرة\nقيامة\nالعشق الممنوع\nالبحر الأسود"], images: [:])
+        var b = Templates.project(Templates.byId("top5")!, values: ["title": "أفضل ٥ مسلسلات تركيّة", "names": "المؤسّس\nالحفرة\nقيامة\nالعشق الممنوع\nالبحر الأسود"], images: DemoFill.values(Templates.byId("top5")!).1)
         b.updated = Date().addingTimeInterval(-86_400)
-        var c = Templates.project(Templates.byId("match")!, values: ["t1": "ريال مدريد", "t2": "برشلونة", "time": "10:00 م", "league": "الدوري الإسباني"], images: [:])
+        var c = DemoFill.project(Templates.byId("new-movie")!)
         c.updated = Date().addingTimeInterval(-3 * 86_400)
-        var d = Templates.project(Templates.byId("plus")!, values: [:], images: [:])
+        var d = DemoFill.project(Templates.byId("loading")!)
         d.updated = Date().addingTimeInterval(-5 * 86_400)
         return [a, b, c, d]
     }

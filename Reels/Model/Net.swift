@@ -204,6 +204,20 @@ enum DW {
         if await code(base + "/raw?" + q, range: "bytes=0-1") == 422 { return URL(string: base + "/vod?kind=\(kind)&id=\(enc(id))&ext=mp4") }
         return nil
     }
+    /// مثل playable بس إذا العمل يحتاج تحويل (mkv) يبدي التحويل المشترك بالسيرفر وينتظره
+    static func playableWait(kind: String, id: String, ext: String, status: @escaping (String) -> Void) async -> URL? {
+        if let u = await playable(kind: kind, id: id, ext: ext) { return u }
+        let q = "kind=\(kind)&id=\(enc(id))&ext=\(enc(ext.lowercased()))"
+        status("العمل يتحوّل بالسيرفر حتى ينقصّ… انتظر شوية")
+        _ = await code(base + "/vodx?" + q, range: "bytes=0-0")
+        for i in 1...24 {
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            if Task.isCancelled { return nil }
+            if await code(base + "/vodx?" + q + "&probe=1", range: "bytes=0-0") / 100 == 2 { return URL(string: base + "/vodx?" + q) }
+            status("يتحوّل بالسيرفر… \(i * 10) ثانية")
+        }
+        return nil
+    }
     static func code(_ u: String, range: String?) async -> Int {
         guard let url = URL(string: u) else { return 0 }
         var r = URLRequest(url: url); r.timeoutInterval = 12

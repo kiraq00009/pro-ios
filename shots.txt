@@ -74,9 +74,12 @@ Jaybi app.pro.jaybi add
 Jaybi app.pro.jaybi report
 Jaybi app.pro.jaybi onboard
 Reels app.pro.reels home
+Reels app.pro.reels templates
+Reels app.pro.reels dw
 Reels app.pro.reels fill
+Reels app.pro.reels fill2
+Reels app.pro.reels projects
 Reels app.pro.reels editor
-Reels app.pro.reels tools
+Reels app.pro.reels sounds
 Reels app.pro.reels text
-Reels app.pro.reels captions
 Reels app.pro.reels export
