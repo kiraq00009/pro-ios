@@ -360,7 +360,10 @@ enum Engine {
         let root = CALayer()
         root.frame = CGRect(origin: .zero, size: R)
         root.masksToBounds = true
-        for t in p.tracks where !t.hidden {
+        // الترتيب من تحت لفوق: الرئيسيّ ← الطبقات ← النصوص ← الترجمة
+        let rank: [TrackKind: Int] = [.main: 0, .overlay: 1, .text: 2, .captions: 3, .audio: 4]
+        let ordered = p.tracks.enumerated().sorted { (rank[$0.element.kind] ?? 0, $0.offset) < (rank[$1.element.kind] ?? 0, $1.offset) }.map(\.element)
+        for t in ordered where !t.hidden {
             for (i, c) in t.clips.enumerated() where c.kind != .video && c.kind != .audio {
                 let prev = t.kind == .main && i > 0 ? t.clips[i - 1] : nil
                 let next = t.kind == .main && i + 1 < t.clips.count ? t.clips[i + 1] : nil
